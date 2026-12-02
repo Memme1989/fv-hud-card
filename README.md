@@ -17,6 +17,9 @@ Se la card ti è utile, puoi offrirmi un caffè:
 - **Flusso di energia animato**: solare → inverter → casa, rete, una o due batterie e le utenze, con la quota di ciascuna sul consumo e il triangolo dei **carichi non monitorati**.
 - **Singolo o multi inverter**: modalità con un inverter (fino a 4 MPPT, 1-2 batterie, **10 utenze**) oppure fino a 3 inverter, uno per fase, ciascuno con fino a 4 MPPT e **12 utenze** (36 in totale). Supporta anche una batteria unica condivisa fra più inverter.
 - **Carichi trifase** (multi con 3 inverter): fino a 8 carichi alimentati dalle 3 fasi, con il dettaglio di ogni fase, grafici ed energia.
+- **Inverter trifase**: un inverter trifase con 3 zone (una per fase) e i carichi trifase sull'uscita.
+- **Uscita UPS (backup)** con le sue utenze, in singolo e in multi inverter.
+- **Rendimento MPPT**: bordo a fasce colorate sui cerchi MPPT in base alla potenza di picco.
 - **Sottocarichi**: ogni utenza può avere fino a 6 sottocarichi che ne dettagliano il consumo, ciascuno con il suo storico.
 - **5 lingue**: italiano, inglese, spagnolo, francese e tedesco. La card segue la lingua di Home Assistant, oppure la scegli dall'editor.
 - **Popup con grafico** per ogni cerchio e utenza: potenza, tensione, corrente e carica (SOC).
@@ -37,6 +40,17 @@ Se la card ti è utile, puoi offrirmi un caffè:
 ## Novità per versione
 
 Qui trovi cosa è stato introdotto in ogni versione, dalla più recente alla più vecchia.
+
+### v1.76.8
+
+- **Nuova modalità «Inverter trifase»** (`mode: tri`): un solo inverter trifase la cui uscita alimenta una barra con le 3 fasi (L1, L2, L3). Ogni fase alimenta una **zona** con fino a 8 utenze e un sensore di consumo opzionale (se manca, la card somma le utenze); i **carichi trifase** (fino a 6) prendono tutte e tre le fasi.
+- Inverter trifase: sensore di uscita totale o per fase (opzionali; senza sensori l'uscita di ogni fase è la sua zona più la quota dei carichi trifase), fasi della rete L1 · L2 · L3 (senza il sensore totale la potenza di rete è la somma delle 3 fasi), carichi non monitorati per zona, popup e grafici per zona e per fase.
+- **Uscita UPS (backup)**: in modalità singolo inverter e, per ogni inverter, in modalità multi. Ha un cerchio proprio con le sue utenze (fino a 8 in singolo, 12 per inverter), ognuna con i suoi sottocarichi. La differenza tra il sensore UPS e la somma delle utenze diventa «Carichi non monitorati»; senza sensore la potenza UPS è la somma delle utenze. Il riquadro dell'inverter mostra LOAD + UPS.
+- Percentuale delle utenze UPS (`ups_pct`): sulla sola uscita UPS (predefinito), su tutte le uscite UPS (`all`, solo multi) o sul totale dell'impianto (`total`).
+- **Rendimento MPPT**: indicando la potenza di picco delle stringhe (`peak_w`, in Wp), la metà superiore del bordo del cerchio MPPT diventa un indicatore a fasce colorate e il cerchio mostra la percentuale. Le fasce (3, 4 o 5) sono personalizzabili in colori, nomi e soglie (`mppt_bands`).
+- **Incroci delle linee**: dove una linea verticale attraversa un collegamento a cui non è collegata, la scavalca con un piccolo semicerchio, come negli schemi elettrici.
+- **Multi inverter: impostazioni per inverter** nell'editor: scegli l'inverter e ognuno ha le sue impostazioni, i suoi interruttori e le sue letture (la password resta una sola). L'editor indica se il riquadro dell'inverter è cliccabile.
+- Popup **CARICHI** diviso per fase anche con l'UPS (casa + UPS + quota dei carichi trifase).
 
 ### v1.63.6
 
@@ -237,7 +251,7 @@ history:
 | Sezione | Cosa configura |
 |---|---|
 | `language` | Lingua dell'interfaccia: `it`, `en`, `es`, `fr`, `de`. Se omessa segue Home Assistant. |
-| `mode`, `inverters` | `mode: multi` e fino a 3 inverter, ciascuno con fase, MPPT, batteria, casa, uscita (`output`, opzionale), utenze e impostazioni. `shared_battery: true` per una batteria unica. |
+| `mode`, `inverters` | `mode: tri` per un inverter trifase con 3 zone (vedi `tri`). `mode: multi` e fino a 3 inverter, ciascuno con fase, MPPT, batteria, casa, uscita (`output`, opzionale), uscita UPS (`ups`, opzionale), utenze e impostazioni. `shared_battery: true` per una batteria unica. |
 | `solar`, `grid`, `home` | Entità di potenza (W o kW). `grid` accetta anche tensione e frequenza. |
 | `battery`, `battery2` | Potenza e carica (%). `charging_positive: false` se il tuo sensore ha il segno invertito. Con `battery2` compaiono due batterie affiancate. |
 | `loads` | Fino a 10 utenze con icona, nome e testo secondario (o entità secondaria, es. umidità). Ognuna può avere `sub_loads` (fino a 6) e fino a 3 SOC (`soc_entity`, `soc2_entity`, `soc3_entity`, con i nomi `soc_name`, `soc2_name`, `soc3_name`). Con `action_entity` (e i nomi `action_name`, `action_name_on`) il popup mostra un pulsante di comando. I campi SOC compaiono nell'editor solo con l'icona `car`. |
@@ -245,7 +259,10 @@ history:
 | `economy` | Costi e bolletta: `currency`, `export` (ricavo energia immessa) e `bill` (calcolo della bolletta). Vedi [Costi e bolletta](#costi-e-bolletta). |
 | `loads_pct_total` | Solo multi inverter. `true` calcola la quota di ogni utenza sul totale delle uscite di tutti gli inverter, invece che sull'inverter che la alimenta. |
 | `unmonitored_pct_total` | Solo multi inverter. `true` calcola la percentuale dei carichi non monitorati sul totale dell'impianto invece che sulla casa. |
-| `three_phase` | Solo multi inverter con 3 inverter. Carichi trifase: `name`, `entity` (totale) o `l1_entity`, `l2_entity`, `l3_entity`, contatori `energy_entity` o `energy_l1_entity`…`energy_l3_entity`, e `loads` (fino a 8, ciascuno con `name`, `icon`, `entity` o i 3 sensori di fase e i contatori). |
+| `three_phase` | Multi inverter con 3 inverter oppure inverter trifase (`mode: tri`, fino a 6 carichi). Carichi trifase: `name`, `entity` (totale) o `l1_entity`, `l2_entity`, `l3_entity`, contatori `energy_entity` o `energy_l1_entity`…`energy_l3_entity`, e `loads` (fino a 8, ciascuno con `name`, `icon`, `entity` o i 3 sensori di fase e i contatori). |
+| `tri` | Solo `mode: tri`. `output` (sensore di uscita `entity` oppure `l1_entity`, `l2_entity`, `l3_entity`) e `zones`: 3 zone (una per fase), ciascuna con `name`, `entity` (consumo, opzionale) e `loads` (fino a 8). Le fasi della rete vanno in `grid.l1_entity`, `grid.l2_entity`, `grid.l3_entity`. |
+| `ups` | Uscita UPS (backup): `enabled`, `name`, `entity` (potenza), `energy_entity` e `loads` (fino a 8; in multi va dentro ogni inverter, fino a 12). `ups_pct`: vuoto (sulla linea UPS), `all` (tutte le uscite UPS, solo multi) o `total` (totale dell'impianto). |
+| `peak_w`, `mppt_bands` | `peak_w`: potenza di picco in Wp di ogni MPPT (o del solare). `mppt_bands`: `enabled` (`false` per spegnere il bordo), `preset` (3, 4 o 5 fasce) e `bands` (`to`, `color`, `name`). |
 | `indicators` | Entità con `min`, `max`, `unit`, `decimals` e soglie «da questo valore in su». `indicators_look`: vuoto per l'anello, `tiles` per le tessere con barra, `barsT` per la barra a soglie visibili, `ringT` per l'anello a soglie visibili. |
 | `axpert` | Impostazioni, interruttori, letture e PIN. |
 | `history` | Serie, intervalli (`24h`, `7g`, `30g`), altezza e stile (`look: areas`). |
@@ -321,7 +338,7 @@ Il PIN serve a evitare tocchi involontari. **Non è una protezione di sicurezza*
 
 ## Compatibilità
 
-Funziona con qualsiasi integrazione che fornisca le entità: la card non dipende da una integrazione specifica per Axpert. Versione corrente: 1.63.6. Il numero compare anche nell'editor, nella sezione «Informazioni».
+Funziona con qualsiasi integrazione che fornisca le entità: la card non dipende da una integrazione specifica per Axpert. Versione corrente: 1.76.8. Il numero compare anche nell'editor, nella sezione «Informazioni».
 
 ## Problemi e suggerimenti
 
