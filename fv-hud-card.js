@@ -6,7 +6,7 @@
  * Installazione: HACS / Marketplace (consigliata) oppure risorsa JavaScript module /local/fv-hud-card.js
  * Uso:  type: custom:fv-hud-card  (si configura dall'editor visuale)
  */
-const FV_VERSION = '1.76.8';
+const FV_VERSION = '1.76.9';
 
 /* ---------- costi e bolletta: fasce orarie, periodi e calcolo ---------- */
 const FV_BILL_LBL = { fixed: ['Energia'], bi: ['F1', 'F23'], night: ['Giorno', 'Notte e festivi'], tiers: ['F1', 'F2', 'F3'] };
@@ -138,6 +138,24 @@ function fvMbPreset(n) { return (FV_MB[n] || FV_MB[4]).map((x) => ({ to: x[0], c
 
 const fvEsc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const fvClamp = (v, a, b) => Math.min(b, Math.max(a, v));
+/* voci vuote o non valide nelle liste (es. «- » senza niente nello YAML): si scartano, altrimenti mandano in errore tutta la card.
+   Inverter e zone trifase contano per posizione (fase L1, L2, L3): una voce vuota diventa un oggetto vuoto, così le altre non cambiano posto. MPPT idem (non si toccano). */
+const fvObjOk = (x) => !!x && typeof x === 'object' && !Array.isArray(x);
+function fvCleanLists(c) {
+  if (!fvObjOk(c)) return c;
+  const L = (o, k) => { if (fvObjOk(o) && Array.isArray(o[k])) o[k] = o[k].filter(fvObjOk); };
+  const P = (o, k) => { if (fvObjOk(o) && Array.isArray(o[k])) o[k] = o[k].map((x) => (fvObjOk(x) ? x : {})); };
+  const loads = (o, k) => { L(o, k); if (fvObjOk(o) && Array.isArray(o[k])) o[k].forEach((l) => L(l, 'sub_loads')); };
+  const ax = (a) => ['controls', 'switches', 'readings'].forEach((k) => L(a, k));
+  loads(c, 'loads'); L(c, 'indicators'); (Array.isArray(c.indicators) ? c.indicators : []).forEach((i) => L(i, 'thresholds'));
+  ax(c.axpert); L(c.history, 'series'); loads(c.ups, 'loads'); L(c.three_phase, 'loads');
+  if (fvObjOk(c.economy)) { L(c.economy.bill, 'history'); L(c.economy.bill, 'rules'); }
+  P(c, 'inverters'); (Array.isArray(c.inverters) ? c.inverters : []).forEach((v) => { loads(v, 'loads'); ax(v.axpert); loads(v.ups, 'loads'); });
+  if (fvObjOk(c.tri)) { P(c.tri, 'zones'); (Array.isArray(c.tri.zones) ? c.tri.zones : []).forEach((z) => loads(z, 'loads')); }
+  return c;
+}
+/* decimali di un numero, anche in notazione esponenziale (1e-7): serve ad arrotondare i passi del pulsante +/− */
+function fvDecs(x) { const s = String(x); const m = s.match(/^-?\d*(?:\.(\d+))?(?:e([+-]\d+))?$/i); if (!m) return 0; return Math.max(0, (m[1] || '').length - (m[2] ? +m[2] : 0)); }
 const fvDomain = (id) => String(id || '').split('.')[0];
 const fvIcon = (name, color, size, sw) => `<svg width="${size || 20}" height="${size || 20}" viewBox="0 0 24 24" fill="none" stroke="${color || 'currentColor'}" stroke-width="${sw || 1.7}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${FV_P[name] || FV_P.bolt}"/></svg>`;
 const fvHex = (c, d) => (/^#[0-9a-fA-F]{6}$/.test(c || '') ? c : d);
@@ -462,7 +480,7 @@ class FvHudCard extends HTMLElement {
 
   setConfig(config) {
     if (!config) throw new Error(fvTr(fvUiLang(null, null), 'Configurazione mancante'));
-    const c = JSON.parse(JSON.stringify(config)); const d = FvHudCard.getStubConfig();
+    const c = fvCleanLists(JSON.parse(JSON.stringify(config))); const d = FvHudCard.getStubConfig();
     ['solar', 'grid', 'battery', 'battery2', 'home'].forEach((k) => { c[k] = Object.assign({}, d[k], c[k] || {}); });
     c.loads = Array.isArray(c.loads) ? c.loads.slice(0, FV_MAX_LOADS) : [];
     c.mode = c.mode === 'multi' || c.mode === 'tri' ? c.mode : 'single';
@@ -479,7 +497,9 @@ class FvHudCard extends HTMLElement {
     c.economy = Object.assign({}, c.economy || {}); c.economy.export = Object.assign({}, c.economy.export || {}); c.economy.bill = Object.assign({}, c.economy.bill || {});
     ['history', 'rules'].forEach((k) => { if (!Array.isArray(c.economy.bill[k])) c.economy.bill[k] = []; });
     if (!Array.isArray(c.history.series)) c.history.series = [];
-    if (!Array.isArray(c.history.ranges) || !c.history.ranges.length) c.history.ranges = ['24h', '7g', '30g'];
+    /* solo intervalli conosciuti (24h, 7g, 30g), senza doppioni: uno sconosciuto (es. «1h») mandava in errore la card */
+    c.history.ranges = (Array.isArray(c.history.ranges) ? c.history.ranges : []).map(String).filter((r, i, a) => FV_RANGES[r] && a.indexOf(r) === i);
+    if (!c.history.ranges.length) c.history.ranges = ['24h', '7g', '30g'];
     this._cfg0 = c; this._applyLang();
   }
   /* lingua dell'interfaccia: quella scelta nell'editor oppure quella di Home Assistant; i testi di default della configurazione si traducono con essa */
@@ -553,7 +573,8 @@ class FvHudCard extends HTMLElement {
     const ch = Math.max(0, b); const dis = Math.max(0, -b);
     const sb = Math.min(pv, ch); const rb = Math.max(0, ch - sb);
     const f = { sc: pv - sb, sb, rb, rc: Math.max(0, grid - rb), bc: dis };
-    const calc = f.sc + f.bc + f.rc; const hw = c.home.entity ? this._pw(c.home.entity) : null;
+    /* uscita dell'inverter = solare + rete (con segno: l'immissione è negativa) − batteria (con segno: la carica è positiva) */
+    const calc = Math.max(0, pv + g - b); const hw = c.home.entity ? this._pw(c.home.entity) : null;
     const loads = c.loads.map((l) => ({ w: Math.max(0, n(this._pw(l.entity))) }));
     /* uscita UPS: l'inverter esce con casa (LOAD) + UPS; senza sensore casa la casa è l'uscita meno l'UPS */
     const U = this._upsOf(c); const uls = U ? U.loads.map((l) => ({ w: Math.max(0, n(this._pw(l.entity))) })) : []; const usum = uls.reduce((a, x) => a + x.w, 0);
@@ -2353,6 +2374,8 @@ class FvHudCard extends HTMLElement {
     else if (a === 'step') {
       const it = ax.controls[i]; if (!it || !this._hass) return; const st = this._st(it.entity); if (!st) return; const at = st.attributes; const step = +at.step || 1; const v = parseFloat(st.state); if (isNaN(v)) return;
       let nv = v + (+el.dataset.d) * step; if (at.min != null) nv = Math.max(+at.min, nv); if (at.max != null) nv = Math.min(+at.max, nv);
+      /* arrotonda ai decimali del passo (o del valore attuale, se ne ha di più): 0,2 + 0,1 deve dare 0,3 e non 0,30000000000000004 */
+      nv = Number(nv.toFixed(Math.min(12, Math.max(fvDecs(at.step != null ? at.step : step), fvDecs(st.state)))));
       this._guard('ctl', () => this._hass.callService(fvDomain(it.entity), 'set_value', { entity_id: it.entity, value: nv }));
     } else if (a === 'tog') { const it = ax.switches[i]; if (it && this._hass) this._guard('sw', () => this._hass.callService('homeassistant', 'toggle', { entity_id: it.entity })); }
   }
@@ -2419,7 +2442,7 @@ class FvHudCardEditor extends HTMLElement {
   }
   setConfig(config) {
     const s = JSON.stringify(config); if (this._emitted === s) return;
-    const c = JSON.parse(s);
+    const c = fvCleanLists(JSON.parse(s));
     ['solar', 'grid', 'battery', 'battery2', 'home', 'axpert', 'history'].forEach((k) => { if (!c[k] || typeof c[k] !== 'object') c[k] = {}; });
     if (!c.axpert.lock || typeof c.axpert.lock !== 'object') c.axpert.lock = {};
     ['loads', 'indicators', 'inverters'].forEach((k) => { if (!Array.isArray(c[k])) c[k] = []; });

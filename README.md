@@ -41,6 +41,13 @@ Se la card ti è utile, puoi offrirmi un caffè:
 
 Qui trovi cosa è stato introdotto in ogni versione, dalla più recente alla più vecchia.
 
+### v1.76.9
+
+- **Più robusta con lo YAML scritto a mano**: le voci vuote o non valide nelle liste (per esempio un «- » rimasto senza niente) vengono ignorate invece di mandare in errore tutta la card. Inverter e zone trifase mantengono la loro posizione (fase L1, L2, L3).
+- **Storico**: gli intervalli non riconosciuti (per esempio `1h`) e i doppioni in `history.ranges` vengono ignorati invece di mandare in errore la card; restano 24h, 7g e 30g.
+- **Uscita inverter calcolata** (singolo inverter, senza sensore casa): ora è solare + rete − batteria, come in multi inverter. Prima, mentre immettevi in rete, la potenza immessa veniva contata come consumo della casa.
+- **Pulsanti + e − delle impostazioni Axpert**: il nuovo valore viene arrotondato ai decimali del passo (0,2 + 0,1 dà 0,3 e non 0,30000000000000004).
+
 ### v1.76.8
 
 - **Nuova modalità «Inverter trifase»** (`mode: tri`): un solo inverter trifase la cui uscita alimenta una barra con le 3 fasi (L1, L2, L3). Ogni fase alimenta una **zona** con fino a 8 utenze e un sensore di consumo opzionale (se manca, la card somma le utenze); i **carichi trifase** (fino a 6) prendono tutte e tre le fasi.
@@ -338,7 +345,7 @@ Il PIN serve a evitare tocchi involontari. **Non è una protezione di sicurezza*
 
 ## Compatibilità
 
-Funziona con qualsiasi integrazione che fornisca le entità: la card non dipende da una integrazione specifica per Axpert. Versione corrente: 1.76.8. Il numero compare anche nell'editor, nella sezione «Informazioni».
+Funziona con qualsiasi integrazione che fornisca le entità: la card non dipende da una integrazione specifica per Axpert. Versione corrente: 1.76.9. Il numero compare anche nell'editor, nella sezione «Informazioni».
 
 ## Problemi e suggerimenti
 
