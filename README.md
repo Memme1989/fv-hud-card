@@ -41,6 +41,14 @@ Se la card ti è utile, puoi offrirmi un caffè:
 
 Qui trovi cosa è stato introdotto in ogni versione, dalla più recente alla più vecchia.
 
+### v1.77.1
+
+- **Base delle percentuali scelta per ogni tipo di carico** (Generale): un menu per le utenze LOAD (Casa), le utenze UPS, i carichi trifase, i non monitorati LOAD e i non monitorati UPS. In multi inverter puoi scegliere tra solo il ramo dell'inverter, tutti i rami dello stesso tipo, il ramo più l'altra uscita dello stesso inverter oppure tutto l'impianto. In singolo inverter scegli tra il solo ramo e il ramo più l'altra uscita; in modalità trifase tra la sola zona e tutte le zone.
+- Le vecchie impostazioni (`loads_pct_total`, `unmonitored_pct_total` e `ups_pct` con i valori precedenti) continuano a funzionare. Al primo cambio di uno di questi menu nell'editor vengono convertite nelle nuove opzioni con lo stesso significato.
+- **I carichi trifase partono dal ramo LOAD**: in multi inverter il sensore della casa di ogni inverter comprende anche la sua quota dei carichi trifase, e in modalità trifase lo stesso vale per il sensore di ogni zona. Senza sensore, la casa o la zona è la somma delle sue utenze più la quota trifase. I carichi non monitorati tolgono anche questa quota.
+- **Nuovo disegno delle linee verso i carichi trifase**: ogni fase parte dalla dorsale delle utenze della sua casa o zona, scende a destra ed entra dall'alto nel cerchio dei carichi trifase, senza incroci. Con molte utenze la card si allarga un poco.
+- Popup **CARICHI** per fase aggiornato alla nuova regola (casa + UPS di ogni inverter, oppure zona 1 · zona 2 · zona 3).
+
 ### v1.76.9
 
 - **Più robusta con lo YAML scritto a mano**: le voci vuote o non valide nelle liste (per esempio un «- » rimasto senza niente) vengono ignorate invece di mandare in errore tutta la card. Inverter e zone trifase mantengono la loro posizione (fase L1, L2, L3).
@@ -264,8 +272,9 @@ history:
 | `loads` | Fino a 10 utenze con icona, nome e testo secondario (o entità secondaria, es. umidità). Ognuna può avere `sub_loads` (fino a 6) e fino a 3 SOC (`soc_entity`, `soc2_entity`, `soc3_entity`, con i nomi `soc_name`, `soc2_name`, `soc3_name`). Con `action_entity` (e i nomi `action_name`, `action_name_on`) il popup mostra un pulsante di comando. I campi SOC compaiono nell'editor solo con l'icona `car`. |
 | `alerts` | Allerte entità non valide: `rete`, `mppt`, `battery`, `loads` (ognuno `true`/`false`, default disattivato). Mostra un triangolo giallo se l'entità è non disponibile, sconosciuta o inesistente. |
 | `economy` | Costi e bolletta: `currency`, `export` (ricavo energia immessa) e `bill` (calcolo della bolletta). Vedi [Costi e bolletta](#costi-e-bolletta). |
-| `loads_pct_total` | Solo multi inverter. `true` calcola la quota di ogni utenza sul totale delle uscite di tutti gli inverter, invece che sull'inverter che la alimenta. |
-| `unmonitored_pct_total` | Solo multi inverter. `true` calcola la percentuale dei carichi non monitorati sul totale dell'impianto invece che sulla casa. |
+| `loads_pct`, `ups_pct`, `t3_pct`, `unmonitored_pct`, `ups_unmonitored_pct` | Base delle percentuali per utenze LOAD, utenze UPS, carichi trifase, non monitorati LOAD e non monitorati UPS. Valori: `line` (solo il ramo, predefinito), `all` (tutti i rami dello stesso tipo), `inv` (il ramo più l'altra uscita dello stesso inverter), `total` (tutto l'impianto). In singolo inverter valgono `line` e `inv`, in trifase `line` e `all`; `t3_pct` accetta `all` o `total`. |
+| `loads_pct_total` | Vecchia opzione, ancora accettata: equivale a `loads_pct: total`. |
+| `unmonitored_pct_total` | Vecchia opzione, ancora accettata: equivale a `unmonitored_pct: total` e `ups_unmonitored_pct: total`. |
 | `three_phase` | Multi inverter con 3 inverter oppure inverter trifase (`mode: tri`, fino a 6 carichi). Carichi trifase: `name`, `entity` (totale) o `l1_entity`, `l2_entity`, `l3_entity`, contatori `energy_entity` o `energy_l1_entity`…`energy_l3_entity`, e `loads` (fino a 8, ciascuno con `name`, `icon`, `entity` o i 3 sensori di fase e i contatori). |
 | `tri` | Solo `mode: tri`. `output` (sensore di uscita `entity` oppure `l1_entity`, `l2_entity`, `l3_entity`) e `zones`: 3 zone (una per fase), ciascuna con `name`, `entity` (consumo, opzionale) e `loads` (fino a 8). Le fasi della rete vanno in `grid.l1_entity`, `grid.l2_entity`, `grid.l3_entity`. |
 | `ups` | Uscita UPS (backup): `enabled`, `name`, `entity` (potenza), `energy_entity` e `loads` (fino a 8; in multi va dentro ogni inverter, fino a 12). `ups_pct`: vuoto (sulla linea UPS), `all` (tutte le uscite UPS, solo multi) o `total` (totale dell'impianto). |
@@ -345,7 +354,7 @@ Il PIN serve a evitare tocchi involontari. **Non è una protezione di sicurezza*
 
 ## Compatibilità
 
-Funziona con qualsiasi integrazione che fornisca le entità: la card non dipende da una integrazione specifica per Axpert. Versione corrente: 1.76.9. Il numero compare anche nell'editor, nella sezione «Informazioni».
+Funziona con qualsiasi integrazione che fornisca le entità: la card non dipende da una integrazione specifica per Axpert. Versione corrente: 1.77.1. Il numero compare anche nell'editor, nella sezione «Informazioni».
 
 ## Problemi e suggerimenti
 
